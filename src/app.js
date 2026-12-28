@@ -6,6 +6,11 @@ import 'dotenv/config';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 
+// Importação dos Models separados
+import { Usuario } from './models/Usuario.js';
+import { Pergunta } from './models/Pergunta.js';
+import { Ranking } from './models/Ranking.js';
+
 const app = express();
 app.use(cors());
 app.use(express.json());
@@ -23,29 +28,6 @@ app.use(async (req, res, next) => {
     res.status(500).json({ erro: 'Falha na conexão com o banco de dados' });
   }
 });
-
-// --- MODELS ---
-const UsuarioSchema = new mongoose.Schema({
-  nome: { type: String, required: true, trim: true },
-  email: { type: String, required: true, unique: true, lowercase: true, trim: true },
-  senha: { type: String, required: true }
-});
-const Usuario = mongoose.model('Usuario', UsuarioSchema, 'usuarios');
-
-const PerguntaSchema = new mongoose.Schema({
-  pergunta: String,
-  opcoes: [String],
-  correta: Number
-});
-const Pergunta = mongoose.model('Pergunta', PerguntaSchema, 'perguntas');
-
-const RankingSchema = new mongoose.Schema({
-  usuarioId: { type: mongoose.Schema.Types.ObjectId, ref: 'Usuario', required: true },
-  nome: { type: String, required: true },
-  pontuacao: { type: Number, required: true },
-  data: { type: Date, default: Date.now }
-});
-const Ranking = mongoose.model('Ranking', RankingSchema, 'ranking');
 
 // --- MIDDLEWARE DE AUTENTICAÇÃO ---
 

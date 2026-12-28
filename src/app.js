@@ -11,12 +11,14 @@ import { Usuario } from './models/Usuario.js';
 import { Pergunta } from './models/Pergunta.js';
 import { Ranking } from './models/Ranking.js';
 
+// Importação das Rotas
+// import authRoutes from './routes/authRoutes.js';
+import perguntaRoutes from './routes/perguntaRoutes.js';
+// import rankingRoutes from './routes/rankingRoutes.js';
+
 const app = express();
 app.use(cors());
 app.use(express.json());
-
-// Em produção (ex: Vercel), coloque essa chave em uma variável de ambiente (.env)
-const JWT_SECRET = process.env.JWT_SECRET || 'chave_secreta_super_segura_quiz';
 
 // Middleware de conexão antes das rotas
 app.use(async (req, res, next) => {
@@ -28,6 +30,13 @@ app.use(async (req, res, next) => {
     res.status(500).json({ erro: 'Falha na conexão com o banco de dados' });
   }
 });
+
+// app.use('/api/login', authRoutes);
+app.use('/api/perguntas', perguntaRoutes);
+// app.use('/api/ranking', rankingRoutes);
+
+// Em produção (ex: Vercel), coloque essa chave em uma variável de ambiente (.env)
+const JWT_SECRET = process.env.JWT_SECRET || 'chave_secreta_super_segura_quiz';
 
 // --- MIDDLEWARE DE AUTENTICAÇÃO ---
 
@@ -103,27 +112,6 @@ app.post('/api/login', async (req, res) => {
 });
 
 // --- ROTAS DO QUIZ E RANKING ---
-
-app.get('/api/perguntas', async (req, res) => {
-  try {
-    const perguntas = await Pergunta.find().select('-correta');
-
-    function embaralhar(array) {
-      for (let i = array.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [array[i], array[j]] = [array[j], array[i]];
-      }
-      return array;
-    }
-
-    const itensAleatorios = embaralhar(perguntas);
-
-
-    res.json(itensAleatorios.slice(0, 10)); // Retorna apenas as 10 primeiras perguntas
-  } catch (erro) {
-    res.status(500).json({ erro: 'Erro ao buscar perguntas' });
-  }
-});
 
 // Agora protegida pelo middleware 'autenticarToken'
 app.post('/api/ranking', autenticarToken, async (req, res) => {

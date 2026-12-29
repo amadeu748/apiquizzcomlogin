@@ -1,20 +1,21 @@
 import express from "express";
 import mongoose from "mongoose";
 import cors from "cors";
-import { connectDB } from './config/db.js';
-import 'dotenv/config';
-import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
+import { connectDB } from "./config/db.js";
+import "dotenv/config";
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+
 
 // Importação dos Models separados
-import { Usuario } from './models/Usuario.js';
-import { Pergunta } from './models/Pergunta.js';
-import { Ranking } from './models/Ranking.js';
+import { Usuario } from "./models/Usuario.js";
+import { Pergunta } from "./models/Pergunta.js";
+import { Ranking } from "./models/Ranking.js";
 
 // Importação das Rotas
 // import authRoutes from './routes/authRoutes.js';
-import perguntaRoutes from './routes/perguntaRoutes.js';
-// import rankingRoutes from './routes/rankingRoutes.js';
+import perguntaRoutes from "./routes/perguntaRoutes.js";
+import rankingRoutes from './routes/rankingRoutes.js';
 
 const app = express();
 app.use(cors());
@@ -26,50 +27,37 @@ app.use(async (req, res, next) => {
     await connectDB();
     next();
   } catch (error) {
-    console.error('Erro ao conectar no MongoDB:', error);
-    res.status(500).json({ erro: 'Falha na conexão com o banco de dados' });
+    console.error("Erro ao conectar no MongoDB:", error);
+    res.status(500).json({ erro: "Falha na conexão com o banco de dados" });
   }
 });
 
 // app.use('/api/login', authRoutes);
-app.use('/api/perguntas', perguntaRoutes);
-// app.use('/api/ranking', rankingRoutes);
+app.use("/api/perguntas", perguntaRoutes);
+app.use('/api/ranking', rankingRoutes);
 
 // Em produção (ex: Vercel), coloque essa chave em uma variável de ambiente (.env)
-const JWT_SECRET = process.env.JWT_SECRET || 'chave_secreta_super_segura_quiz';
+const JWT_SECRET = process.env.JWT_SECRET || "chave_secreta_super_segura_quiz";
 
-// --- MIDDLEWARE DE AUTENTICAÇÃO ---
 
-function autenticarToken(req, res, next) {
-  const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1]; // Formato: "Bearer TOKEN"
-
-  if (!token) {
-    return res.status(401).json({ erro: 'Acesso negado. Faça login primeiro.' });
-  }
-
-  jwt.verify(token, JWT_SECRET, (erro, usuarioDecodificado) => {
-    if (erro) {
-      return res.status(403).json({ erro: 'Sessão expirada ou token inválido.' });
-    }
-    req.usuario = usuarioDecodificado; // Guarda { id, nome } na requisição
-    next();
-  });
-}
 
 // --- ROTAS DE AUTENTICAÇÃO ---
 
-app.post('/api/register', async (req, res) => {
+app.post("/api/register", async (req, res) => {
   try {
     const { nome, email, senha } = req.body;
 
     if (!nome || !email || !senha || senha.length < 6) {
-      return res.status(400).json({ erro: 'Preencha todos os campos (senha mínimo 6 caracteres).' });
+      return res
+        .status(400)
+        .json({
+          erro: "Preencha todos os campos (senha mínimo 6 caracteres).",
+        });
     }
 
     const usuarioExistente = await Usuario.findOne({ email });
     if (usuarioExistente) {
-      return res.status(400).json({ erro: 'Este e-mail já está cadastrado.' });
+      return res.status(400).json({ erro: "Este e-mail já está cadastrado." });
     }
 
     const salt = await bcrypt.genSalt(10);
@@ -78,91 +66,38 @@ app.post('/api/register', async (req, res) => {
     const novoUsuario = new Usuario({ nome, email, senha: senhaHash });
     await novoUsuario.save();
 
-    res.status(201).json({ mensagem: 'Usuário cadastrado com sucesso!' });
+    res.status(201).json({ mensagem: "Usuário cadastrado com sucesso!" });
   } catch (erro) {
-    res.status(500).json({ erro: 'Erro ao cadastrar usuário.' });
+    res.status(500).json({ erro: "Erro ao cadastrar usuário." });
   }
 });
 
-app.post('/api/login', async (req, res) => {
+app.post("/api/login", async (req, res) => {
   try {
     const { email, senha } = req.body;
     const usuario = await Usuario.findOne({ email });
 
     if (!usuario) {
-      return res.status(400).json({ erro: 'E-mail ou senha inválidos.' });
+      return res.status(400).json({ erro: "E-mail ou senha inválidos." });
     }
 
     const senhaValida = await bcrypt.compare(senha, usuario.senha);
     if (!senhaValida) {
-      return res.status(400).json({ erro: 'E-mail ou senha inválidos.' });
+      return res.status(400).json({ erro: "E-mail ou senha inválidos." });
     }
 
     // Gera token válido por 7 dias
     const token = jwt.sign(
       { id: usuario._id, nome: usuario.nome },
       JWT_SECRET,
-      { expiresIn: '7d' }
+      { expiresIn: "7d" },
     );
 
     res.json({ token, nome: usuario.nome });
   } catch (erro) {
-    res.status(500).json({ erro: 'Erro ao realizar login.' });
+    res.status(500).json({ erro: "Erro ao realizar login." });
   }
 });
 
-// --- ROTAS DO QUIZ E RANKING ---
-
-// Agora protegida pelo middleware 'autenticarToken'
-app.post('/api/ranking', autenticarToken, async (req, res) => {
-  try {
-    const { respostas } = req.body;
-
-    if (!Array.isArray(respostas)) {
-      return res.status(400).json({ erro: 'Respostas inválidas.' });
-    }
-
-    const perguntasBanco = await Pergunta.find();
-    const gabarito = {};
-    perguntasBanco.forEach(p => {
-      gabarito[p._id.toString()] = p.correta;
-    });
-
-    const idsRespondidos = new Set();
-    let pontuacaoCalculada = 0;
-
-    respostas.forEach(item => {
-      if (!idsRespondidos.has(item.perguntaId) && gabarito[item.perguntaId] !== undefined) {
-        idsRespondidos.add(item.perguntaId);
-        if (gabarito[item.perguntaId] === item.respostaEscolhida) {
-          pontuacaoCalculada++;
-        }
-      }
-    });
-
-    // O nome e o ID vêm diretamente do token validado pelo servidor
-    const novoRegistro = new Ranking({
-      usuarioId: req.usuario.id,
-      nome: req.usuario.nome,
-      pontuacao: pontuacaoCalculada
-    });
-
-    await novoRegistro.save();
-    res.status(201).json(novoRegistro); 
-  } catch (erro) {
-    res.status(500).json({ erro: 'Erro ao validar e salvar pontuação' });
-  }
-});
-
-app.get('/api/ranking', async (req, res) => {
-  try {
-    const top10 = await Ranking.find().sort({ pontuacao: -1, data: 1 }).limit(10);
-    res.json(top10);
-  } catch (erro) {
-    res.status(500).json({ erro: 'Erro ao buscar ranking' });
-  }
-});
 
 export default app;
-
-

@@ -7,7 +7,7 @@ const router = express.Router();
 const JWT_SECRET = process.env.JWT_SECRET || 'chave_secreta_super_segura_quiz';
 
 
-router.post('/api/register', async (req, res) => {
+router.post('/register', async (req, res) => {
   try {
     const { nome, email, senha } = req.body;
 
@@ -32,7 +32,7 @@ router.post('/api/register', async (req, res) => {
   }
 });
 
-router.post('/api/login', async (req, res) => {
+router.post('/login', async (req, res) => {
   try {
     const { email, senha } = req.body;
     const usuario = await Usuario.findOne({ email });

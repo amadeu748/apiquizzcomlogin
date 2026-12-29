@@ -1,7 +1,6 @@
 import express from "express";
 import cors from "cors";
 import { connectDB } from "./config/db.js";
-import "dotenv/config";
 import authRoutes from './routes/authRoutes.js';
 import perguntaRoutes from "./routes/perguntaRoutes.js";
 import rankingRoutes from './routes/rankingRoutes.js';
